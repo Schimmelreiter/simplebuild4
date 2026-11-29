@@ -308,6 +308,7 @@ def _do_build(
         or lib_defaults.get("archive_filename")
         or source.split("/")[-1].split("?")[0]
     )
+    filename = _replace(filename, replacements)
     filepath = downloads_dir / filename
 
     if _source_is_git:
