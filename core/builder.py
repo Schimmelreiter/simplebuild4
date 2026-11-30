@@ -1764,33 +1764,41 @@ class BuildEngine:
             make_cmd.append(flag)
         for key, val in static_libs.items():
             make_cmd.append(f"{key}={val}")
-        # Static libusb pulls in extra libraries that a shared build
-        # would already have resolved for us.
-        # * ``-lrt`` — clock_gettime on older glibc lives in librt
-        # * ``-ludev`` — some SDKs (e.g. OpenEmbedded Scarthgap) ship
-        #   libusb-1.0.a compiled with udev support, so the archive
-        #   drags in ``udev_*`` symbols via ``os/linux_udev.o``. We
-        #   probe the archive for those references and only add
-        #   ``-ludev`` if libusb actually uses udev — keeps the
-        #   older no-udev SDKs unchanged.
+        # Static archives do not carry their own dependencies, which a shared
+        # build would have resolved for us. Probe the archives with nm and add
+        # what they reference:
+        # * ``-lrt`` — static libusb: clock_gettime on older glibc lives in librt
+        # * ``-ludev`` — libusb-1.0.a built with udev support (e.g. OpenEmbedded
+        #   Scarthgap SDKs, Debian 13) drags in ``udev_*`` symbols
+        # * ``-lz`` / ``-lzstd`` — libcrypto.a built with zlib/zstd support
+        #   (e.g. Debian 13) for certificate compression
+        # Also done for native builds (empty ``cross`` → plain ``nm``).
+        extra_libs: list[str] = []
+        _nm = f"{cross}nm" if cross else "nm"
+
+        def _undefined(archive: str) -> str:
+            if not archive or not Path(archive).is_file():
+                return ""
+            try:
+                return subprocess.check_output(
+                    [_nm, "--undefined-only", archive],
+                    stderr=subprocess.DEVNULL, text=True, timeout=10,
+                )
+            except Exception:
+                return ""
+
         if "LIBUSB_LIB" in static_libs:
-            extra_libs = ["-lrt"]
-            libusb_a = static_libs.get("LIBUSB_LIB", "")
-            if libusb_a and Path(libusb_a).is_file() and cross:
-                nm = f"{cross}nm"
-                try:
-                    out = subprocess.check_output(
-                        [nm, "--undefined-only", libusb_a],
-                        stderr=subprocess.DEVNULL, text=True, timeout=10,
-                    )
-                    if "udev_" in out:
-                        extra_libs.append("-ludev")
-                        self._log(
-                            "  Auto-added to EXTRA_LIBS: -ludev "
-                            "(libusb.a references udev symbols)"
-                        )
-                except Exception:
-                    pass
+            extra_libs.append("-lrt")
+            if "udev_" in _undefined(static_libs["LIBUSB_LIB"]):
+                extra_libs.append("-ludev")
+        for key in ("LIBCRYPTO_LIB", "SSL_LIB"):
+            out = _undefined(static_libs.get(key, ""))
+            if (" U inflate" in out or " U deflate" in out or " U compress" in out) and "-lz" not in extra_libs:
+                extra_libs.append("-lz")
+            if " U ZSTD_" in out and "-lzstd" not in extra_libs:
+                extra_libs.append("-lzstd")
+        if extra_libs:
+            self._log(f"  Auto-added to EXTRA_LIBS: {' '.join(extra_libs)} (static library dependencies)")
             make_cmd.append(f"EXTRA_LIBS={' '.join(extra_libs)}")
         if stapi_lib:
             make_cmd.append(stapi_lib)
