@@ -2145,10 +2145,16 @@ set(OSCAM_SYSTEM_NAME "Tuxbox")
         feat_str = "-" + "-".join(features) if features else ""
         # Git: oscam-git11945@6c8324e0-default-cortexa15hf-features
         # SVN: oscam-svn2039-default-cortexa15hf-features (no @commit)
-        if commit:
-            return f"oscam-{vcs}{rev}@{commit}-{repo_name}-{tc_part}{backend}{feat_str}{linking}"
+        # Some sources (e.g. oscam-smod) report a complete revision string
+        # themselves: git+<count>+<sha>+svn<trunk>+emu<emu>. Use it as is
+        # instead of producing oscam-gitgit+...@<sha>.
+        if rev.startswith(("git+", "svn+")):
+            rev_part = rev
+        elif commit:
+            rev_part = f"{vcs}{rev}@{commit}"
         else:
-            return f"oscam-{vcs}{rev}-{repo_name}-{tc_part}{backend}{feat_str}{linking}"
+            rev_part = f"{vcs}{rev}"
+        return f"oscam-{rev_part}-{repo_name}-{tc_part}{backend}{feat_str}{linking}"
 
     def _get_native_lib_paths(self, tc_dir: Path) -> list[str]:
         """Get library search paths for native toolchain.
