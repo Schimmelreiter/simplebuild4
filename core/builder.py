@@ -2104,7 +2104,6 @@ set(OSCAM_SYSTEM_NAME "Tuxbox")
                 ("WITH_EMU", "emu"),
                 ("CARDREADER_GXAPI", "gxapi"),
                 ("MODULE_STREAMRELAY", "icam"),
-                ("IPV6SUPPORT", "ipv6"),
                 ("WITH_ARM_NEON", "neon"),
                 ("WITH_SIGNING", "signed"),
                 ("WEBIF", "webif"),
@@ -2113,6 +2112,9 @@ set(OSCAM_SYSTEM_NAME "Tuxbox")
                 result = _run_config_sh(config_sh, ["--enabled", option])
                 if result == "Y":
                     features.append(suffix)
+            # IPv6 is the normal case nowadays: mark builds without it instead
+            if _run_config_sh(config_sh, ["--enabled", "IPV6SUPPORT"]) == "N":
+                features.append("ipv4only")
 
         # USE_FLAGS based features
         _feature_map = {
