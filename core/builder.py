@@ -2032,7 +2032,9 @@ set(OSCAM_SYSTEM_NAME "Tuxbox")
     def _generate_binary_name(self, repo_dir: Path, repo_name: str, tc_name: str, is_native: bool, b) -> str:
         """Generate the output binary name.
 
-        Format: oscam-<vcs><rev>@<commit>-<repo>-<toolchain>-<backend>-<features>-<linking>
+        Format: <cam>-<variant>-<vcs><rev>@<commit>-<repo>-<toolchain>-<backend>-<features>-<linking>
+        e.g. oscam-trunk-git11991@4374cc52-default-MiniPC-x86_64-..., ncam-git...,
+        oscam-smod-git+13501+e2d9ce4+svn11991+emu802-MiniPC-x86_64-...
         """
         # NOTE: use_oscamname is now handled in _resolve_binary_path. This
         # method is only called when an auto-generated name is needed.
@@ -2154,7 +2156,26 @@ set(OSCAM_SYSTEM_NAME "Tuxbox")
             rev_part = f"{vcs}{rev}@{commit}"
         else:
             rev_part = f"{vcs}{rev}"
-        return f"oscam-{rev_part}-{repo_name}-{tc_part}{backend}{feat_str}{linking}"
+        # Name after the kind of source, as s3 did: oscam-trunk-, oscam-smod-,
+        # oscam-modern-, ncam- (taken from the repository URL). The repo name
+        # is left out where it would only repeat the variant.
+        url = ""
+        if is_git:
+            url = self._run_output(["git", "remote", "get-url", "origin"], cwd=repo_dir) or ""
+        elif is_svn:
+            url = self._run_output(["svn", "info", "--show-item", "url"], cwd=repo_dir) or ""
+        url = url.lower()
+        if "ncam" in url:
+            prefix, variant = "ncam", ""
+        elif "smod" in url:
+            prefix, variant = "oscam", "smod"
+        elif "modern" in url:
+            prefix, variant = "oscam", "modern"
+        else:
+            prefix, variant = "oscam", "trunk"
+        head = f"{prefix}-{variant}" if variant else prefix
+        repo_part = "" if repo_name.lower() in ("", variant, prefix) else f"-{repo_name}"
+        return f"{head}-{rev_part}{repo_part}-{tc_part}{backend}{feat_str}{linking}"
 
     def _get_native_lib_paths(self, tc_dir: Path) -> list[str]:
         """Get library search paths for native toolchain.
