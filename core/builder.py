@@ -1215,6 +1215,28 @@ class BuildEngine:
     # PHASE 2: Apply Patches
     # -------------------------------------------------------------------------
 
+    def _detect_patch_strip(self, patch_file: Path, repo_dir: Path, is_git: bool) -> int:
+        """Detect the path strip level of a patch.
+
+        Regular patches (``git diff``, ``diff -Nur a/ b/``) need ``-p1``;
+        streamboard-style patches (``svn diff``, paths relative to trunk)
+        need ``-p0``. Try ``-p1`` first and fall back to ``-p0`` if only
+        that one applies cleanly; if neither does, keep ``-p1`` so the
+        error output stays the familiar one.
+        """
+        for strip in (1, 0):
+            if is_git:
+                cmd = ["git", "apply", "--check", f"-p{strip}", str(patch_file)]
+            else:
+                cmd = ["patch", "--dry-run", "-s", "-f", f"-p{strip}", "-i", str(patch_file)]
+            try:
+                r = subprocess.run(cmd, cwd=repo_dir, capture_output=True, timeout=60)
+                if r.returncode == 0:
+                    return strip
+            except Exception:
+                break
+        return 1
+
     def _phase2_apply_patches(self, src: SourceConfig, repo_dir: Path) -> bool:
         """PHASE 2: Apply patches to the source repository.
 
@@ -1256,15 +1278,16 @@ class BuildEngine:
                 failed += 1
                 continue
 
-            self._log(f"  Applying: {patch_name}")
+            strip = self._detect_patch_strip(patch_file, repo_dir, is_git)
+            self._log(f"  Applying: {patch_name} (-p{strip})")
             if is_git:
                 ok = self._run(
-                    ["git", "apply", "--verbose", str(patch_file)],
+                    ["git", "apply", "--verbose", f"-p{strip}", str(patch_file)],
                     cwd=repo_dir,
                 )
             else:
                 ok = self._run(
-                    ["patch", "-p1", "-i", str(patch_file)],
+                    ["patch", f"-p{strip}", "-i", str(patch_file)],
                     cwd=repo_dir,
                 )
 
