@@ -1441,11 +1441,13 @@ class TargetEditScreen(Screen):
         path, _ = result if isinstance(result, tuple) else (result, "")
         if not path:
             return
-        # Reject the s4-managed symlink to avoid pointing it at itself
+        # Reject the s4-managed symlink to avoid pointing it at itself.
+        # Compare paths literally (no resolve) so picking the real binary
+        # the symlink currently targets still works.
         try:
-            sel = Path(path)
-            bin_link = self.app.paths.bin_dir / "upx"
-            if sel.resolve() == bin_link.resolve():
+            sel = Path(path).expanduser().absolute()
+            bin_link = (self.app.paths.bin_dir / "upx").absolute()
+            if sel == bin_link:
                 self.notify(t("upx_pick_self_blocked"), severity="warning", timeout=8)
                 return
         except Exception:
