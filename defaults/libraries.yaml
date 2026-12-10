@@ -35,16 +35,16 @@ libraries:
       uclibc: 'export CFLAGS="$CFLAGS -DOPENSSL_NO_ASYNC"'
       android: 'export ANDROID_NDK=@TOOLCHAIN@; unset CC; unset RANLIB'
     variants:
-      - version: "4.1.0"
+      - version: "4.1.1"
         label: "4.1.x (latest)"
         requires: "c11"
-      - version: "4.0.3"
+      - version: "4.0.4"
         label: "4.0.x (current)"
         requires: "c11"
       - version: "3.6.5"
         label: "3.6.x (current)"
         requires: "c11"
-      - version: "3.5.9"
+      - version: "3.5.10"
         label: "3.5.x (LTS)"
         requires: "c11"
       - version: "3.4.8"
@@ -109,10 +109,10 @@ libraries:
     install: "make install"
     depends: [OpenSSL, zlib]
     variants:
-      - version: "8.23.0"
+      - version: "8.24.0"
         label: "8.x (current, needs OpenSSL 3)"
         requires: "c11"
-        source: https://github.com/curl/curl/releases/download/curl-8_23_0/curl-@VERSION@.tar.gz
+        source: https://github.com/curl/curl/releases/download/curl-8_24_0/curl-@VERSION@.tar.gz
       - version: "7.88.1"
         label: "7.88 (works with OpenSSL 1.x/0.9.8)"
         source: https://github.com/curl/curl/releases/download/curl-7_88_1/curl-@VERSION@.tar.gz
@@ -170,7 +170,7 @@ libraries:
     install: "make install"
     depends: [libusb, zlib]
     variants:
-      - version: "2.5.4"
+      - version: "2.5.5"
         label: "2.x (current)"
         requires: "c11"
         pre_configure: ""
